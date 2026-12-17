@@ -8,6 +8,13 @@ your Subsonic or Plex server, Local Music, YouTube and SoundCloud lists, radio s
 or TIDAL. It follows the source the radio has on. With your Subsonic server on, you browse its records,
 artists and mixtapes and play them on the car radio. It runs on [phone-kit](https://github.com/dazacode/phone-kit).
 
+> [!IMPORTANT]
+> **Jacked only works with [this fork of GTA 6 Custom Radio](https://github.com/jurrebuunk/GTA-6-Custom-Radio-Station-fork)** (the `feature/subsonic` branch).
+> It does **not** work with [kunaiss's original mod](https://github.com/kunaiss/GTA-6-Custom-Radio-Station)
+> yet. Jacked needs the radio's remote control, which only the fork has. The changes are being offered to
+> kunaiss as pull requests; until they are accepted and released, install the fork. Album covers in Jacked
+> stay fork-only either way.
+
 <sub>The pictures use made-up sample music.</sub>
 
 - [Features](#features)
@@ -69,7 +76,7 @@ artists and mixtapes and play them on the car radio. It runs on [phone-kit](http
 | :--- | :--- |
 | [VISE](https://github.com/letilav0/VISE) | 0.5.2 or later |
 | [phone-kit](https://github.com/dazacode/phone-kit) | 0.3.0 or later |
-| [GTA 6 Custom Radio, this fork](https://github.com/jurrebuunk/GTA-6-Custom-Radio-Station-fork) | 1.9.0 with the remote control (the `feature/subsonic` branch) |
+| [GTA 6 Custom Radio, this fork](https://github.com/jurrebuunk/GTA-6-Custom-Radio-Station-fork) | 1.9.0 with the remote control (the `feature/subsonic` branch). **The original mod won't work yet**, see the note at the top |
 | Music | Any source the radio plays. For records, artists and covers: a Subsonic server (Navidrome, Gonic, Airsonic and others); Plex gives records and artists too |
 
 ## Install
@@ -201,7 +208,7 @@ calls. It makes no game calls and reads no files.
 | `radio.cover(id)` | A Subsonic song's album cover as a picture in parts, or `pending` while it downloads (this fork only) |
 
 The radio's [`src/remote_control.hpp`](https://github.com/jurrebuunk/GTA-6-Custom-Radio-Station-fork/blob/feature/subsonic/src/remote_control.hpp)
-documents the exact answers. The remote control is offered to kunaiss's original mod too; `radio.cover`
+documents the exact answers. The remote control is meant to go to kunaiss's original mod as a pull request; `radio.cover`
 is only in the fork.
 
 ### Limits the two mods work around
