@@ -3,7 +3,8 @@
 **Your own music on the in-game phone.** Jacked is a phone app for GTA VI. It lets you browse the
 music on your Subsonic server (Navidrome, Gonic and others) and plays what you pick on the car radio's
 **Bluetooth** station. It is an add-on for the
-[GTA 6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station) mod and runs on
+[GTA 6 Custom Radio](https://github.com/jurrebuunk/GTA-6-Custom-Radio-Station-fork) mod (the version with Subsonic, a fork of
+[kunaiss's mod](https://github.com/kunaiss/GTA-6-Custom-Radio-Station)) and runs on
 [phone-kit](https://github.com/dazacode/phone-kit).
 
 | Home | Records | Record | On Air | Not tuned in |
@@ -46,7 +47,7 @@ music on your Subsonic server (Navidrome, Gonic and others) and plays what you p
 | :--- | :--- |
 | [VISE](https://github.com/letilav0/VISE) | 0.5.2 or later |
 | [phone-kit](https://github.com/dazacode/phone-kit) | 0.3.0 or later |
-| [GTA 6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station) | A build with Subsonic and phone support (after 1.7.3) |
+| [GTA 6 Custom Radio, Subsonic version](https://github.com/jurrebuunk/GTA-6-Custom-Radio-Station-fork) | The `feature/subsonic` branch |
 | A Subsonic server | Navidrome, Gonic, Airsonic or another server that speaks the Subsonic API |
 
 ## Install
@@ -170,7 +171,7 @@ The radio answers these calls only from an app with the id `bluetooth`:
 | `bt.control(what)` | `toggle` (pause or play), `next` or `prev` |
 | `bt.cover(track_id)` | The album cover as a picture in parts, or `pending` while it downloads |
 
-The radio's [`src/phone_app.hpp`](https://github.com/kunaiss/GTA-6-Custom-Radio-Station) documents the
+The radio's [`src/phone_app.hpp`](https://github.com/jurrebuunk/GTA-6-Custom-Radio-Station-fork/blob/feature/subsonic/src/phone_app.hpp) documents the
 exact answers.
 
 ### Limits the two mods work around
@@ -215,7 +216,7 @@ exact answers.
 
 Problems between the phone and the radio (lists, covers, playback, controller buttons) are usually on the
 radio's side. Report those to
-[GTA 6 Custom Radio's issues](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/issues). Problems with
+[the fork's issues](https://github.com/jurrebuunk/GTA-6-Custom-Radio-Station-fork/issues). Problems with
 the phone itself, such as apps not showing or the phone freezing, belong to
 [phone-kit](https://github.com/dazacode/phone-kit/issues).
 
