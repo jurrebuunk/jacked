@@ -24,7 +24,7 @@
   html:root { --pk-bg: #ffffff; --pk-text: #1a1420; --pk-font: "Segoe UI", system-ui, sans-serif; color-scheme: light; }
   .app { height: 100%; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.3 var(--body); }
 
-  .top { flex: none; height: 62px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--pink); color: #fff; }
+  .top { flex: none; height: 62px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--head, var(--pink)); color: #fff; }
   .top img { width: 38px; height: 38px; border-radius: 10px; flex: none; }
   .top h1 { margin: 0; flex: 1; min-width: 0; font: italic 400 27px/1 var(--poster); text-transform: uppercase; letter-spacing: .02em;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -126,7 +126,7 @@
 </head>
 <body>
 <div class="app">
-  <header class="top">
+  <header class="top" id="top">
     <img src="logo.png" alt="">
     <h1 id="title">Jacked</h1>
     <div class="chip" id="chip" hidden><span class="dot" id="chip-dot"></span><span id="chip-text">Jacked in</span></div>
@@ -183,6 +183,9 @@ const KIND_ICON = {
   app: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M9 17.5a2.5 2.5 0 1 1-2-2.45V5l12-2v11.5a2.5 2.5 0 1 1-2-2.45V7.3L9 8.6z"/></svg>',
   queue: LIST,
 };
+// The header takes the colour of the kind of music the radio plays; everything else stays Jacked pink.
+const HEAD = { subsonic: '#12958a', plex: '#d9940a', local: '#4f5fe0', link: '#d8312b', stream: '#7d4bc9',
+  spotify: '#1aa34a', apple: '#e8304a', tidal: '#15181d' };
 const kindIcon = (k) => KIND_ICON[k === 'subsonic' || k === 'plex' ? 'server' : k === 'spotify' || k === 'apple' || k === 'tidal' ? 'app' : k] || KIND_ICON.server;
 const SWATCH = ['#ff7a3d', '#4fbfdd', '#9c6cd9', '#e0a030', '#2bb673', '#d94f83', '#5b6cff', '#c7406b', '#3a4048'];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -477,6 +480,8 @@ function drawLink(box, dot, text, on) {
 }
 function drawLive() {
   if (!screen) return;
+  const head = HEAD[familyNow()] || '';
+  if ($('top').dataset.head !== head) { $('top').dataset.head = head; $('top').style.setProperty('--head', head || 'var(--pink)'); }
   const on = !!np.tuned;
   if (screen.kind === 'home') {
     drawLink($('chip'), $('chip-dot'), $('chip-text'), on);

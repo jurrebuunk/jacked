@@ -36,6 +36,9 @@ source bar at the top.</sub>
 
   When you play a record, the radio switches to its **Queue** source. Jacked keeps showing your server
   while the Queue plays.
+- **The header takes the colour of the source:** teal for Subsonic, amber for Plex, indigo for Local Music,
+  red for YouTube and SoundCloud, purple for streams, and green, red or black for Spotify, Apple Music and
+  TIDAL. Everything else stays Jacked pink.
 - **The source bar** at the top shows what the radio plays. Open it to switch the radio to any of its
   sources.
 - **A to Z lists** with a letter strip instead of search: left and right jump a whole letter.
@@ -266,4 +269,5 @@ docs/screenshots/                         the pictures above
 - **phone-kit** by dazacode (MIT OR Apache-2.0) runs the app. It isn't included here; install it from its
   own releases.
 - **GTA 6 Custom Radio** plays the music and answers the app. It isn't included here either.
-- The Jacked name, icon and design belong to this project's author.
+- **Jacked** itself (the app, the bridge script, the icon, logos and design) is released under the
+  [MIT licence](LICENSE).
