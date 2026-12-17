@@ -1,0 +1,22 @@
+{
+  "spec": 1,
+  "id": "gta6cr.phone-bluetooth",
+  "name": "Jacked (phone-kit app for GTA 6 Custom Radio)",
+  "version": "1.1.0",
+  "description": "Jacked: browse your Subsonic music on the iFruit phone (records, artists and mixtapes, A to Z) and play it on the car radio's Bluetooth station through GTA 6 Custom Radio. The radio works the same without it.",
+  "authors": [
+    "GTA 6 Custom Radio"
+  ],
+  "kind": "data",
+  "framework": {
+    "id": "vise",
+    "version": ">=0.5.2"
+  },
+  "entry": "scripts/phone_kit/apps/bluetooth/app.json",
+  "requires": {
+    "dazacode.phone-kit": ">=0.3.0"
+  },
+  "builds": [
+    "xbox-1.0.2.1"
+  ]
+}

@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jacked</title>
+<!-- Jacked: browse your Subsonic music on the phone and play it on the car radio's Bluetooth station
+     (GTA 6 Custom Radio). Everything comes from the radio mod through phone.call("bt.*"); see
+     src/phone_app.hpp there. The pad: up/down move, left/right jump a letter (or pick a button),
+     A plays or opens, B goes back, X shows On Air, Y pauses or plays. -->
+<style>
+  :root {
+    --pink: #d94f83; --pink-text: #b23a68; --pink-pale: #fbe4ee;
+    --bg: #ffffff; --soft: #f6f2f5; --line: #efe9ee; --edge: #e2dae1;
+    --text: #1a1420; --muted: #6b6275;
+    --bt: #0082fc; --bt-text: #006fd6; --bt-pale: #e5f1fe;
+    --off: #3a4048; --off-rune: #a4acb6; --off-pale: #eef0f2;
+    --body: "Segoe UI", system-ui, sans-serif;
+    --poster: Impact, "Haettenschweiler", "Arial Narrow Bold", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 15px/1.3 var(--body); }
+  /* phone-kit adds its own dark base style to every page: these win over it whichever loads last. */
+  html:root { --pk-bg: #ffffff; --pk-text: #1a1420; --pk-font: "Segoe UI", system-ui, sans-serif; color-scheme: light; }
+  .app { height: 100%; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.3 var(--body); }
+
+  .top { flex: none; height: 62px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--pink); color: #fff; }
+  .top img { width: 38px; height: 38px; border-radius: 10px; flex: none; }
+  .top h1 { margin: 0; flex: 1; min-width: 0; font: italic 400 27px/1 var(--poster); text-transform: uppercase; letter-spacing: .02em;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 99px; background: #fff;
+          font-weight: 800; font-size: 15px; color: var(--bt-text); }
+  .chip.off { color: var(--off); }
+  .dot { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--bt); }
+  .dot svg { width: 17px; height: 17px; }
+  .off .dot { background: var(--off); }
+
+  .letters { flex: none; display: flex; justify-content: space-between; padding: 8px 10px; background: var(--soft);
+             font-weight: 800; font-size: 12.5px; color: #8e8597; }
+  .letters .on { color: var(--pink-text); }
+
+  .list { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  .row { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+  .row .lt { flex: 1; min-width: 0; }
+  .row .t, .row .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .t { font-size: 17px; font-weight: 600; }
+  .row .s { font-size: 14px; color: var(--muted); margin-top: 1px; }
+  .row .art { flex: none; width: 46px; height: 46px; border-radius: 7px; display: grid; place-items: center;
+              color: #fff; font: 400 24px/1 var(--poster); }
+  .row .art.round { border-radius: 50%; }
+  .row .art svg { width: 24px; height: 24px; }
+  .row.sel { background: var(--pink-pale); }
+  .row.sel .t { font-weight: 800; color: var(--pink-text); }
+  .row.song { height: 52px; gap: 12px; padding: 0 16px; }
+  .row .n { flex: none; width: 22px; text-align: right; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .row .r { flex: none; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .row.playing .t { color: var(--bt-text); }
+  .bubble { position: absolute; right: 14px; top: 12px; width: 60px; height: 60px; border-radius: 12px; display: grid; place-items: center;
+            background: var(--pink); color: #fff; font: 400 38px/1 var(--poster); transform: rotate(-6deg);
+            box-shadow: 0 6px 16px rgba(217,79,131,.3); opacity: 0; transition: opacity .25s; }
+  .bubble.on { opacity: 1; }
+  .empty { padding: 48px 26px; text-align: center; color: var(--muted); font-size: 16px; line-height: 1.45; }
+  .empty b { display: block; color: var(--text); font-size: 19px; margin-bottom: 6px; }
+
+  /* Home */
+  .home { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px; gap: 12px; }
+  .card { flex: none; display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; background: var(--soft); }
+  .card .cv { width: 72px; height: 72px; flex: none; border-radius: 8px; }
+  .card .lt { flex: 1; min-width: 0; }
+  .card .t { font-size: 19px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .s { font-size: 15px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tiles { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; }
+  .tile { border-radius: 14px; padding: 14px; display: flex; align-items: flex-end; background: #fff; outline: 1px solid var(--edge);
+          font: italic 400 30px/1 var(--poster); text-transform: uppercase; }
+  .tile.hot { background: var(--pink); color: #fff; outline: none; }
+  .home .pick { outline: 3px solid var(--text); outline-offset: 2px; }
+
+  /* Covers: the song's own picture, cut square; the logo while there is none */
+  .cv { background: var(--pink) url("logo.png") center/cover no-repeat; }
+
+  /* A record or mixtape */
+  .rec { flex: none; display: flex; gap: 14px; padding: 18px 16px 14px; background: var(--soft); }
+  .rec .cv { width: 112px; height: 112px; flex: none; border-radius: 10px; transform: rotate(-3deg); box-shadow: 0 8px 18px rgba(26,20,32,.18); }
+  .rec .lt { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
+  .rec h2 { margin: 0; color: var(--text); font: 400 29px/1.05 var(--poster); text-transform: uppercase;
+            display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .rec .s { font-size: 15px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btns { flex: none; display: flex; gap: 10px; padding: 12px 16px; }
+  .btns div { flex: 1; height: 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;
+              font-weight: 800; font-size: 16px; text-transform: uppercase; letter-spacing: .03em; background: #fff; outline: 1px solid var(--edge); }
+  .btns div:first-child { background: var(--pink); color: #fff; outline: none; }
+  .btns div.pick { outline: 3px solid var(--text); outline-offset: 2px; }
+  .btns svg { width: 16px; height: 16px; }
+
+  /* On Air */
+  .now { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 16px 20px 0; gap: 12px; }
+  .now .cv { width: 188px; height: 188px; flex: none; border-radius: 12px; transform: rotate(-2deg); box-shadow: 0 10px 22px rgba(26,20,32,.22); }
+  .now h2 { margin: 0; color: var(--text); max-width: 100%; font: 400 32px/1.05 var(--poster); text-transform: uppercase; text-align: center;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .now .artist { margin-top: -8px; font-size: 17px; font-weight: 600; color: var(--pink-text); max-width: 100%;
+                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prog { width: 100%; }
+  .prog .track { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .prog .fill { height: 100%; background: var(--pink); width: 0; }
+  .prog .times { display: flex; justify-content: space-between; margin-top: 5px; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .ctl { display: flex; align-items: center; gap: 22px; }
+  .ctl div { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); }
+  .ctl div.big { width: 64px; height: 64px; border-radius: 18px; background: var(--pink); transform: rotate(-4deg); }
+  .ctl div.pick { outline: 3px solid var(--text); outline-offset: 3px; }
+  .ctl svg { width: 20px; height: 20px; }
+  .ctl .big svg { width: 24px; height: 24px; }
+  .link { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--bt-pale);
+          font-size: 19px; font-weight: 800; color: var(--bt-text); }
+  .link .dot { width: 42px; height: 42px; }
+  .link .dot svg { width: 22px; height: 22px; }
+  .link.off { background: var(--off-pale); color: var(--off); }
+  .link .why { margin-left: auto; font-size: 14px; font-weight: 600; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <img src="logo.png" alt="">
+    <h1 id="title">Jacked</h1>
+    <div class="chip" id="chip" hidden><span class="dot" id="chip-dot"></span><span id="chip-text">Jacked in</span></div>
+  </header>
+  <div class="letters" id="letters" hidden></div>
+  <div class="home" id="home" hidden>
+    <div class="card" id="h-card"><div class="cv" id="h-cover"></div>
+      <div class="lt"><div class="t" id="h-title">Nothing playing</div><div class="s" id="h-artist"></div></div></div>
+    <div class="tiles">
+      <div class="tile" id="t1">Records</div><div class="tile" id="t2">Artists</div>
+      <div class="tile" id="t3">Mixtapes</div><div class="tile hot" id="t4">Roll the Dice</div>
+    </div>
+  </div>
+  <div id="recHead" hidden>
+    <div class="rec"><div class="cv" id="r-cover"></div><div class="lt"><h2 id="r-title"></h2><div class="s" id="r-sub"></div></div></div>
+    <div class="btns" id="btns">
+      <div><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l14 8-14 8z"/></svg>Spin it</div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Mix it up</div>
+    </div>
+  </div>
+  <div class="list" id="list" hidden><div class="bubble" id="bubble"></div></div>
+  <div class="now" id="now" hidden>
+    <div class="cv" id="np-cover"></div>
+    <h2 id="np-title">Nothing playing</h2>
+    <div class="artist" id="np-artist"></div>
+    <div class="prog"><div class="track"><div class="fill" id="np-fill"></div></div>
+      <div class="times"><span id="np-pos">0:00</span><span id="np-len">0:00</span></div></div>
+    <div class="ctl" id="ctl">
+      <div><svg viewBox="0 0 24 24" fill="#1a1420"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></div>
+      <div class="big" id="pp"></div>
+      <div><svg viewBox="0 0 24 24" fill="#1a1420"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></div>
+    </div>
+    <div class="link" id="link"><span class="dot" id="link-dot"></span><span id="link-text">Jacked in</span><span class="why" id="link-why"></span></div>
+  </div>
+</div>
+<script>
+'use strict';
+// The page moves its own cursor and draws only the rows on screen. It reads the pad and keyboard
+// messages itself: phone-kit 0.3.0 freezes `phone`, so `phone.raw = true` can't be set there.
+
+const $ = (id) => document.getElementById(id);
+const RUNE = '<path d="M7 7l10 10-5 5V2l5 5L7 17"/>';
+const runeSvg = (on) => `<svg viewBox="0 0 24 24" fill="none" stroke="${on ? '#fff' : '#a4acb6'}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${RUNE}${on ? '' : '<path d="M3 3l18 18"/>'}</svg>`;
+const PLAY = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4v16l13-8z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+const LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8"/><path d="M19 13v7"/><circle cx="17.5" cy="20" r="1.5"/></svg>';
+const SHUF = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>';
+const SWATCH = ['#ff7a3d', '#4fbfdd', '#9c6cd9', '#e0a030', '#2bb673', '#d94f83', '#5b6cff', '#c7406b', '#3a4048'];
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const time = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const swatch = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return SWATCH[h % SWATCH.length]; };
+const initial = (s) => { const m = String(s || '').replace(/^the\s+/i, '').match(/[a-z0-9]/i); return m ? m[0].toUpperCase() : '#'; };
+
+// ---- talking to the radio ------------------------------------------------------------------------
+let hello = null, problem = '';
+const cache = new Map();
+async function bt(fn, ...args) { return phone.call('bt.' + fn, ...args); }
+async function all(fn, ...args) { // every page of a long list
+  const key = fn + JSON.stringify(args);
+  if (cache.has(key)) return cache.get(key);
+  const out = [];
+  let head = null;
+  for (let off = 0; off >= 0;) {
+    const r = await bt(fn, ...args, off);
+    head = head || r;
+    out.push(...(Array.isArray(r.items) ? r.items : [])); // an empty list can arrive as {}
+    off = typeof r.next === 'number' ? r.next : -1;
+  }
+  const v = { head, items: out };
+  cache.set(key, v);
+  return v;
+}
+const covers = new Map(); // track id -> data url ('' = none)
+async function coverOf(id, tries = 6) {
+  if (!id) return '';
+  if (covers.has(id)) return covers.get(id);
+  for (let i = 0; i < tries; i++) {
+    try {
+      const c = await bt('cover', id);
+      if (!c.pending) { // the radio sends a cover in parts
+        const url = Array.isArray(c.url) ? c.url.join('') : (c.url || '');
+        covers.set(id, url);
+        return url;
+      }
+    } catch (e) { return ''; }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  return '';
+}
+function paint(el, url) {
+  if (el.dataset.url === url) return;
+  el.dataset.url = url;
+  el.style.backgroundImage = url ? `url("${url}")` : '';
+}
+
+// ---- screens ------------------------------------------------------------------------------------
+// A screen: {kind: 'home'|'list'|'rec'|'now', title, rows, cur, top, ...}
+const stack = [];
+let screen = null;
+function open(s) { if (screen) stack.push(screen); screen = s; s.cur = s.cur || 0; s.top = s.top || 0; draw(); }
+function back() {
+  if (!stack.length) { phone.close(); return; }
+  screen = stack.pop(); draw();
+  if (screen.kind === 'now' || screen.kind === 'home') poll();
+}
+
+const homeScreen = { kind: 'home', title: 'Jacked', cur: 1, top: 0 };
+async function start() {
+  screen = homeScreen;
+  draw();
+  try { hello = await bt('hello'); problem = ''; } catch (e) { problem = String(e.message || e); }
+  draw();
+}
+
+async function loading(s, work) {
+  s.rows = []; s.loading = true;
+  open(s);
+  try {
+    const rows = await work();
+    s.rows = rows; s.loading = false;
+    s.cur = Math.min(s.cur, Math.max(0, rows.length - 1));
+  } catch (e) {
+    s.loading = false; s.error = String(e.message || e);
+  }
+  if (screen === s) draw();
+}
+
+const albumRow = (a) => ({ t: a[1], s: a[2], letter: a[4], art: initial(a[1]), color: swatch(a[1]), go: () => songs('album', a[0], a[1], a[2]) });
+function records() { loading({ kind: 'list', title: 'Records', lettered: true }, async () => (await all('albums')).items.map(albumRow)); }
+function artists() {
+  loading({ kind: 'list', title: 'Artists', lettered: true }, async () => (await all('artists')).items.map((a) => ({
+    t: a[0], letter: a[2], art: initial(a[0]), color: swatch(a[0]), round: true,
+    go: () => loading({ kind: 'list', title: a[0] }, async () => (await all('artist', a[0])).items.map(albumRow)),
+  })));
+}
+function mixtapes() {
+  const lists = (hello && Array.isArray(hello.lists) ? hello.lists : []).filter((l) => l.key.startsWith('playlist:') || l.key === 'shuffle');
+  open({ kind: 'list', title: 'Mixtapes', rows: lists.map((l) => ({ t: l.name, icon: l.key === 'shuffle' ? SHUF : LIST, color: swatch(l.name),
+    go: () => songs('list', l.key, l.name, '') })) });
+}
+function songs(kind, key, name, artist) {
+  const s = { kind: 'rec', title: kind === 'album' ? 'Record' : 'Mixtape', name, sub: artist, list: kind, key, btn: 0, cover: '' };
+  loading(s, async () => {
+    const r = await all('songs', kind, key);
+    if (!s.sub && kind === 'album') s.sub = r.head.artist || '';
+    const rows = r.items.map((x, i) => ({ id: x[0], n: kind === 'album' ? i + 1 : '', t: x[1], r: time(x[3]), go: () => play(kind, key, x[0], false) }));
+    coverOf(rows.length ? rows[0].id : '').then((u) => { s.cover = u; if (screen === s) paint($('r-cover'), u); });
+    return [{ buttons: true }].concat(rows);
+  });
+}
+
+async function play(kind, key, id, shuffle) {
+  try { await bt('play', kind, key, id, shuffle); note = ''; } catch (e) { note = String(e.message || e); }
+  showNow();
+  setTimeout(poll, 400);
+}
+function showNow() { if (screen && screen.kind === 'now') { poll(); return; } open({ kind: 'now', title: 'On Air', ctl: 1 }); poll(); }
+
+// ---- what the radio plays ------------------------------------------------------------------------
+let np = {}, npCover = '', note = '';
+async function poll() {
+  try {
+    const n = await bt('now');
+    if (n.track_id !== np.track_id) npCover = '';
+    np = n; problem = '';
+  } catch (e) { problem = String(e.message || e); }
+  if (np.track_id && !npCover) coverOf(np.track_id).then((u) => { if (u) { npCover = u; drawLive(); } });
+  drawLive();
+}
+setInterval(() => { if (screen && (screen.kind === 'now' || screen.kind === 'home')) poll(); }, 1000);
+
+function drawLink(box, dot, text, on) {
+  box.classList.toggle('off', !on);
+  if (dot.dataset.on !== String(on)) { dot.dataset.on = String(on); dot.innerHTML = runeSvg(on); }
+  text.textContent = on ? 'Jacked in' : 'Jacked off';
+}
+function drawLive() {
+  const on = !!np.heard;
+  if (screen.kind === 'home') {
+    drawLink($('chip'), $('chip-dot'), $('chip-text'), on);
+    $('h-title').textContent = np.title || 'Nothing playing';
+    $('h-artist').textContent = np.title ? np.artist || '' : problem ? 'The radio isn’t answering' : 'Pick some music';
+    paint($('h-cover'), npCover);
+  } else if (screen.kind === 'now') {
+    $('np-title').textContent = np.title || 'Nothing playing';
+    $('np-artist').textContent = np.artist || '';
+    $('np-fill').style.width = np.len > 0 ? `${Math.min(100, 100 * np.pos / np.len)}%` : '0';
+    $('np-pos').textContent = time(np.pos);
+    $('np-len').textContent = time(np.len);
+    $('pp').innerHTML = np.playing ? PAUSE : PLAY;
+    [...$('ctl').children].forEach((el, i) => el.classList.toggle('pick', i === screen.ctl));
+    paint($('np-cover'), npCover);
+    drawLink($('link'), $('link-dot'), $('link-text'), on);
+    $('link-why').textContent = problem ? 'No radio' : note ? 'Not played' : on && np.title && !np.playing ? 'Paused' : '';
+  }
+}
+
+// ---- drawing ------------------------------------------------------------------------------------
+const TILES = [records, artists, mixtapes, () => play('all', '', '', true)];
+function draw() {
+  const s = screen;
+  $('title').textContent = s.title;
+  $('chip').hidden = s.kind !== 'home';
+  $('home').hidden = s.kind !== 'home';
+  $('now').hidden = s.kind !== 'now';
+  $('recHead').hidden = s.kind !== 'rec';
+  $('list').hidden = s.kind === 'home' || s.kind === 'now';
+  $('letters').hidden = !(s.kind === 'list' && s.lettered && s.rows && s.rows.length);
+  if (s.kind === 'home') {
+    $('h-card').classList.toggle('pick', s.cur === 0);
+    for (let i = 1; i <= 4; i++) $('t' + i).classList.toggle('pick', s.cur === i);
+    drawLive();
+    return;
+  }
+  if (s.kind === 'now') { drawLive(); return; }
+  if (s.kind === 'rec') {
+    $('r-title').textContent = s.name;
+    $('r-sub').textContent = s.sub || '';
+    paint($('r-cover'), s.cover);
+    [...$('btns').children].forEach((el, i) => el.classList.toggle('pick', s.cur === 0 && i === s.btn));
+  }
+  drawList(s);
+}
+
+function drawList(s) {
+  const list = $('list'), bubble = $('bubble');
+  list.textContent = '';
+  list.append(bubble);
+  const rows = s.kind === 'rec' ? s.rows.slice(1) : s.rows;
+  const cur = s.kind === 'rec' ? s.cur - 1 : s.cur;
+  if (s.loading || s.error || !rows.length) {
+    const m = document.createElement('div');
+    m.className = 'empty';
+    m.innerHTML = s.loading ? 'Loading…'
+      : s.error ? '<b>The radio isn’t answering</b>Check that GTA 6 Custom Radio is installed with your Subsonic server set up.'
+      : '<b>Nothing here</b>Set up your Subsonic server in the radio’s subsonic.ini.';
+    list.append(m);
+    return;
+  }
+  const h = s.kind === 'rec' ? 52 : 64;
+  const fit = Math.max(1, Math.floor(list.clientHeight / h));
+  const c = Math.max(0, cur);
+  if (c < s.top) s.top = c;
+  if (c >= s.top + fit) s.top = c - fit + 1;
+  for (let i = s.top; i < Math.min(rows.length, s.top + fit); i++) {
+    const r = rows[i];
+    const el = document.createElement('div');
+    el.className = 'row' + (s.kind === 'rec' ? ' song' : '') + (i === cur ? ' sel' : '') + (r.id && r.id === np.track_id ? ' playing' : '');
+    const art = r.icon ? `<div class="art" style="background:${r.color}">${r.icon}</div>`
+      : r.art ? `<div class="art${r.round ? ' round' : ''}" style="background:${r.color}">${esc(r.art)}</div>` : '';
+    el.innerHTML = art + (r.n !== undefined && r.n !== '' ? `<div class="n">${r.n}</div>` : '') +
+      `<div class="lt"><div class="t">${esc(r.t)}</div>${r.s ? `<div class="s">${esc(r.s)}</div>` : ''}</div>` +
+      (r.r ? `<div class="r">${esc(r.r)}</div>` : '');
+    list.append(el);
+  }
+  if (s.lettered) {
+    const here = rows[Math.max(0, cur)] && rows[Math.max(0, cur)].letter;
+    $('letters').innerHTML = '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l) => `<span${l === here ? ' class="on"' : ''}>${l}</span>`).join('');
+  }
+}
+
+let bubbleTimer = 0;
+function showLetter(l) {
+  const el = $('bubble');
+  el.textContent = l;
+  el.classList.add('on');
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => el.classList.remove('on'), 700);
+}
+function moveBy(d) {
+  const s = screen;
+  if (!s.rows || !s.rows.length) return;
+  s.cur = Math.max(0, Math.min(s.rows.length - 1, s.cur + d));
+  draw();
+  const r = s.rows[s.cur];
+  if (r && r.letter && Math.abs(d) > 1) showLetter(r.letter);
+}
+// Left / right: to the first entry of the previous / next letter.
+function jumpLetter(d) {
+  const s = screen, rows = s.rows;
+  if (!rows.length || !rows[s.cur].letter) return moveBy(d * 8);
+  let i = s.cur;
+  const here = rows[i].letter;
+  if (d > 0) { while (i < rows.length - 1 && rows[i].letter === here) i++; }
+  else {
+    while (i > 0 && rows[i - 1].letter === here) i--;
+    if (i === s.cur && i > 0) { i--; const prev = rows[i].letter; while (i > 0 && rows[i - 1].letter === prev) i--; }
+  }
+  s.cur = i; s.top = i;
+  draw();
+  showLetter(rows[i].letter);
+}
+const pause = () => bt('control', 'toggle').then(() => setTimeout(poll, 250)).catch(() => {});
+
+function onPad(b, repeat) {
+  const s = screen;
+  if (!s) return;
+  if (b === 'y' && !repeat) { pause(); return; }
+  if (b === 'x' && !repeat && s.kind !== 'now') { showNow(); return; }
+  if (s.kind === 'home') {
+    // 0 = the song card, 1..4 = the tiles (2 x 2)
+    if (b === 'up') s.cur = s.cur <= 2 ? 0 : s.cur - 2;
+    else if (b === 'down') s.cur = s.cur === 0 ? 1 : Math.min(4, s.cur + 2);
+    else if (b === 'left' && (s.cur === 2 || s.cur === 4)) s.cur--;
+    else if (b === 'right' && (s.cur === 1 || s.cur === 3)) s.cur++;
+    else if (b === 'a' && !repeat) { if (s.cur === 0) showNow(); else TILES[s.cur - 1](); return; }
+    draw();
+    return;
+  }
+  if (s.kind === 'now') {
+    if (b === 'left' || b === 'right') { s.ctl = Math.max(0, Math.min(2, s.ctl + (b === 'left' ? -1 : 1))); drawLive(); }
+    else if (b === 'a' && !repeat) bt('control', ['prev', 'toggle', 'next'][s.ctl]).then(() => setTimeout(poll, 250)).catch(() => {});
+    return;
+  }
+  if (s.kind === 'rec' && s.cur === 0 && (b === 'left' || b === 'right')) { s.btn = b === 'left' ? 0 : 1; draw(); return; }
+  if (b === 'up') moveBy(-1);
+  else if (b === 'down') moveBy(1);
+  else if (b === 'left') jumpLetter(-1);
+  else if (b === 'right') jumpLetter(1);
+  else if (b === 'a' && !repeat) {
+    const r = s.rows && s.rows[s.cur];
+    if (r && r.buttons) play(s.list, s.key, '', s.btn === 1);
+    else if (r && r.go) r.go();
+  }
+}
+
+const wv = window.chrome && window.chrome.webview;
+const KEYS = { 37: 'left', 38: 'up', 39: 'right', 40: 'down', 13: 'a', 88: 'x', 89: 'y' };
+if (wv) {
+  wv.addEventListener('message', (e) => {
+    const m = e.data || {};
+    try {
+      if (m.t === 'pad' && m.b !== 'b') onPad(m.b, !!m.r);
+      else if (m.t === 'key' && KEYS[m.vk]) onPad(KEYS[m.vk], false);
+    } catch (err) { phone.log('jacked: ' + err); }
+  });
+}
+// B (Backspace or Esc on a keyboard) comes as phone-back: a step back inside the app, and on its
+// first screen phone-kit's own handling closes the app. So B always gets out.
+window.addEventListener('phone-back', (e) => {
+  try { if (stack.length) { e.preventDefault(); back(); } } catch (err) { phone.log('jacked: ' + err); }
+});
+
+try { start(); poll(); } catch (err) { phone.log('jacked: ' + err); }
+</script>
+</body>
+</html>
