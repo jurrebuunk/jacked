@@ -1,17 +1,14 @@
 # Jacked
 
+![Jacked: a remote for your own music on the in-game iFruit phone](docs/images/hero.png)
+
 **A remote for your own radio on the in-game phone.** Jacked is a phone app for GTA VI that controls
 [GTA 6 Custom Radio](https://github.com/jurrebuunk/GTA-6-Custom-Radio-Station-fork), whatever it plays:
 your Subsonic or Plex server, Local Music, YouTube and SoundCloud lists, radio streams, Spotify, Apple Music
 or TIDAL. It follows the source the radio has on. With your Subsonic server on, you browse its records,
 artists and mixtapes and play them on the car radio. It runs on [phone-kit](https://github.com/dazacode/phone-kit).
 
-| Home | Records | Record | On Air | Not tuned in |
-| :---: | :---: | :---: | :---: | :---: |
-| ![Home](docs/screenshots/home.png) | ![Records](docs/screenshots/records.png) | ![A record](docs/screenshots/record.png) | ![On Air](docs/screenshots/on-air.png) | ![On Air, radio not on Bluetooth](docs/screenshots/on-air-off.png) |
-
-<sub>The screenshots use made-up sample music. They are from Jacked 1.1: the home screen now also has the
-source bar at the top.</sub>
+<sub>The pictures use made-up sample music.</sub>
 
 - [Features](#features)
 - [What you need](#what-you-need)
@@ -24,6 +21,8 @@ source bar at the top.</sub>
 - [Credits and licences](#credits-and-licences)
 
 ## Features
+
+![One app, every source: Jacked follows the source the radio plays](docs/images/follows-the-radio.png)
 
 - **Follows the radio.** Jacked shows what fits the source the radio plays:
 
@@ -41,10 +40,16 @@ source bar at the top.</sub>
   TIDAL. Everything else stays Jacked pink.
 - **The source bar** at the top shows what the radio plays. Open it to switch the radio to any of its
   sources.
+
+![A to Z, no typing: records, artists and a record](docs/images/browse.png)
+
 - **A to Z lists** with a letter strip instead of search: left and right jump a whole letter.
 - **Spin it** plays a record or mixtape in order. **Mix it up** shuffles it. You can also pick a song to
   start from it.
 - **Roll the Dice** plays a random song and turns shuffle on.
+
+![On Air: jacked in, or jacked off](docs/images/on-air.png)
+
 - **On Air** shows the song that's playing, with its album cover and progress, plus previous, pause and
   next buttons.
 - **Jacked in / Jacked off** tells you whether you can hear it. *Jacked in* means you're sitting in a car
@@ -103,8 +108,8 @@ formats.
 
 ### 2. Optional: make the station look like Bluetooth
 
-The screenshots show the station renamed to **Bluetooth**, with a Bluetooth logo on the radio wheel. To
-get the same look, copy both pictures from [`extras/bluetooth-station`](extras/bluetooth-station) into
+Jacked's badge says *Jacked in* with a Bluetooth sign. To match it on the radio wheel, rename the station
+**Bluetooth** with a Bluetooth logo: copy both pictures from [`extras/bluetooth-station`](extras/bluetooth-station) into
 `plugins\gta6-custom-radio\` and set these in `radio.ini`:
 
 ```ini
@@ -261,7 +266,7 @@ scripts/phone_kit/apps/bluetooth/
   logo.png                                the logo in the app's header and the fallback cover
 extras/bluetooth-station/
   logo.png, logo-off.png                  optional Bluetooth logos for the radio wheel (not installed by default)
-docs/screenshots/                         the pictures above
+docs/images/                              the pictures above
 ```
 
 ## Credits and licences
