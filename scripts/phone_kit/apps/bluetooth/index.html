@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Jacked</title>
-<!-- Jacked: browse your Subsonic music on the phone and play it on the car radio's Bluetooth station
-     (GTA 6 Custom Radio). Everything comes from the radio mod through phone.call("bt.*"); see
-     src/phone_app.hpp there. The pad: up/down move, left/right jump a letter (or pick a button),
-     A plays or opens, B goes back, X shows On Air, Y pauses or plays. -->
+<!-- Jacked: a remote for GTA 6 Custom Radio on the phone. It follows the source the radio plays (Subsonic,
+     Plex, Local Music, YouTube and SoundCloud lists, streams, streaming apps) through the radio's remote
+     control (radio.* calls, see scripts/jacked_bridge.luau). The pad: up/down move, left/right jump a letter
+     (or pick a button), A plays or opens, B goes back, X shows On Air, Y pauses or plays. -->
 <style>
   :root {
     --pink: #d94f83; --pink-text: #b23a68; --pink-pale: #fbe4ee;
@@ -63,15 +63,22 @@
   .empty b { display: block; color: var(--text); font-size: 19px; margin-bottom: 6px; }
 
   /* Home */
-  .home { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px; gap: 12px; }
+  .home { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 14px 14px; gap: 10px; }
+  .srcbar { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 7px; border-radius: 14px;
+            background: var(--soft); font-weight: 800; font-size: 16px; }
+  .srcbar .k { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--text); }
+  .srcbar .k svg { width: 19px; height: 19px; }
+  .srcbar .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srcbar .go { flex: none; color: var(--muted); font-size: 20px; line-height: 1; }
   .card { flex: none; display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; background: var(--soft); }
   .card .cv { width: 72px; height: 72px; flex: none; border-radius: 8px; }
   .card .lt { flex: 1; min-width: 0; }
   .card .t { font-size: 19px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card .s { font-size: 15px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tiles { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; }
+  .tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; }
   .tile { border-radius: 14px; padding: 14px; display: flex; align-items: flex-end; background: #fff; outline: 1px solid var(--edge);
           font: italic 400 30px/1 var(--poster); text-transform: uppercase; }
+  .tile:last-child:nth-child(odd) { grid-column: span 2; }
   .tile.hot { background: var(--pink); color: #fff; outline: none; }
   .home .pick { outline: 3px solid var(--text); outline-offset: 2px; }
 
@@ -126,12 +133,10 @@
   </header>
   <div class="letters" id="letters" hidden></div>
   <div class="home" id="home" hidden>
+    <div class="srcbar" id="srcbar"><span class="k" id="src-icon"></span><span class="nm" id="src-name">Custom</span><span class="go">›</span></div>
     <div class="card" id="h-card"><div class="cv" id="h-cover"></div>
       <div class="lt"><div class="t" id="h-title">Nothing playing</div><div class="s" id="h-artist"></div></div></div>
-    <div class="tiles">
-      <div class="tile" id="t1">Records</div><div class="tile" id="t2">Artists</div>
-      <div class="tile" id="t3">Mixtapes</div><div class="tile hot" id="t4">Roll the Dice</div>
-    </div>
+    <div class="tiles" id="tiles"></div>
   </div>
   <div id="recHead" hidden>
     <div class="rec"><div class="cv" id="r-cover"></div><div class="lt"><h2 id="r-title"></h2><div class="s" id="r-sub"></div></div></div>
@@ -157,8 +162,11 @@
 </div>
 <script>
 'use strict';
-// The page moves its own cursor and draws only the rows on screen. It reads the pad and keyboard
-// messages itself: phone-kit 0.3.0 freezes `phone`, so `phone.raw = true` can't be set there.
+// Jacked follows the source Custom plays. A Subsonic or Plex source: Records, Artists, Mixtapes and Roll
+// the Dice, built from that server's sources. Local Music: its folders as records. YouTube and SoundCloud lists:
+// their songs A to Z. A radio stream or a streaming app: the other stations of that kind. The bar at the top
+// switches Custom to any of its sources. Everything goes through the radio's remote control (radio.* calls,
+// passed on by scripts/jacked_bridge.luau). The page moves its own cursor and draws only the rows on screen.
 
 const $ = (id) => document.getElementById(id);
 const RUNE = '<path d="M7 7l10 10-5 5V2l5 5L7 17"/>';
@@ -167,40 +175,81 @@ const PLAY = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4v16l13-8z"/></sv
 const PAUSE = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 const LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8"/><path d="M19 13v7"/><circle cx="17.5" cy="20" r="1.5"/></svg>';
 const SHUF = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>';
+const KIND_ICON = {
+  server: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/></svg>',
+  local: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3z"/></svg>',
+  link: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>',
+  stream: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>',
+  app: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M9 17.5a2.5 2.5 0 1 1-2-2.45V5l12-2v11.5a2.5 2.5 0 1 1-2-2.45V7.3L9 8.6z"/></svg>',
+  queue: LIST,
+};
+const kindIcon = (k) => KIND_ICON[k === 'subsonic' || k === 'plex' ? 'server' : k === 'spotify' || k === 'apple' || k === 'tidal' ? 'app' : k] || KIND_ICON.server;
 const SWATCH = ['#ff7a3d', '#4fbfdd', '#9c6cd9', '#e0a030', '#2bb673', '#d94f83', '#5b6cff', '#c7406b', '#3a4048'];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const time = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const swatch = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return SWATCH[h % SWATCH.length]; };
-const initial = (s) => { const m = String(s || '').replace(/^the\s+/i, '').match(/[a-z0-9]/i); return m ? m[0].toUpperCase() : '#'; };
+const sortName = (s) => String(s || '').replace(/^the\s+/i, '').toLowerCase();
+const initial = (s) => { const m = sortName(s).match(/[a-z0-9]/i); return m ? m[0].toUpperCase() : '#'; };
+const letterOf = (s) => { const c = initial(s); return /[A-Z]/.test(c) ? c : '#'; };
+const byName = (a, b) => sortName(a.name).localeCompare(sortName(b.name));
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // ---- talking to the radio ------------------------------------------------------------------------
-let hello = null, problem = '';
-const cache = new Map();
-async function bt(fn, ...args) { return phone.call('bt.' + fn, ...args); }
-async function all(fn, ...args) { // every page of a long list
-  const key = fn + JSON.stringify(args);
-  if (cache.has(key)) return cache.get(key);
-  const out = [];
-  let head = null;
-  for (let off = 0; off >= 0;) {
-    const r = await bt(fn, ...args, off);
-    head = head || r;
-    out.push(...(Array.isArray(r.items) ? r.items : [])); // an empty list can arrive as {}
-    off = typeof r.next === 'number' ? r.next : -1;
-  }
-  const v = { head, items: out };
-  cache.set(key, v);
-  return v;
+const radio = (fn, ...args) => phone.call('radio.' + fn, ...args);
+const arr = (v) => (Array.isArray(v) ? v : []);   // an empty list can arrive as {}
+let problem = '';
+
+let sources = [];   // {index, name, kind, songs, version}
+async function loadSources() {
+  const r = await radio('sources');
+  sources = arr(r.items).map((a) => ({ index: a[0], name: a[1], kind: a[2], songs: a[3], version: a[4] }));
+  return sources;
 }
-const covers = new Map(); // track id -> data url ('' = none)
+const sourceAt = (i) => sources.find((s) => s.index === i);
+
+// A source's songs: {id, title, artist, album, len, src}. Kept for this session by version, and between sessions
+// in localStorage when the first page and the count are still the same (the radio's versions start over).
+const songCache = new Map();
+function songsOf(src, progress) {
+  const key = src.index + ':' + src.version;
+  if (!songCache.has(key)) {
+    const p = fetchSongs(src, progress);
+    songCache.set(key, p);
+    p.catch(() => songCache.delete(key));
+  }
+  return songCache.get(key);
+}
+async function fetchSongs(src, progress) {
+  const store = 'jacked.songs.' + src.kind + '.' + src.name;
+  const first = await radio('songs', src.index, 0);
+  const head = JSON.stringify(arr(first.items));
+  let items = null;
+  try {
+    const kept = JSON.parse(localStorage.getItem(store) || 'null');
+    if (kept && kept.total === first.total && kept.head === head) items = kept.items;
+  } catch (e) { /* not kept */ }
+  if (!items) {
+    items = arr(first.items).slice();
+    for (let next = first.next; typeof next === 'number' && next >= 0;) {
+      if (progress) progress(items.length, first.total);
+      const r = await radio('songs', src.index, next);
+      items.push(...arr(r.items));
+      next = r.next;
+    }
+    try { localStorage.setItem(store, JSON.stringify({ total: first.total, head, items })); } catch (e) { /* full */ }
+  }
+  return items.map((x) => ({ id: x[0], title: x[1], artist: x[2], album: x[3], len: x[4], src: src.index }));
+}
+
+const covers = new Map();   // song id -> data url ('' = none)
 async function coverOf(id, tries = 6) {
-  if (!id) return '';
+  if (!id || !id.startsWith('subsonic-')) return '';
   if (covers.has(id)) return covers.get(id);
   for (let i = 0; i < tries; i++) {
     try {
-      const c = await bt('cover', id);
-      if (!c.pending) { // the radio sends a cover in parts
-        const url = Array.isArray(c.url) ? c.url.join('') : (c.url || '');
+      const c = await radio('cover', id);
+      if (!c.pending) {   // the radio sends a cover in parts
+        const url = Array.isArray(c.url) ? c.url.join('') : '';
         covers.set(id, url);
         return url;
       }
@@ -215,6 +264,53 @@ function paint(el, url) {
   el.style.backgroundImage = url ? `url("${url}")` : '';
 }
 
+// ---- what kind of music plays ----------------------------------------------------------------------
+// The "family" is the kind of the source Custom plays; on the Queue (songs Jacked picked) it stays what it was.
+let family = localStorage.getItem('jacked.family') || '';
+function familyNow() {
+  const s = sourceAt(np.source);
+  let f = s ? s.kind : '';
+  if (f === 'queue' || !f) {
+    f = family || (String(np.id || '').startsWith('subsonic-') ? 'subsonic' : String(np.id || '').startsWith('plex-') ? 'plex' : '');
+  }
+  if (f && f !== family) { family = f; try { localStorage.setItem('jacked.family', f); } catch (e) { /* */ } }
+  return f;
+}
+const famSources = () => sources.filter((s) => s.kind === family);
+const hasSongs = () => famSources().some((s) => s.songs !== -1);
+const mainSource = () => famSources().filter((s) => s.songs >= 0).sort((a, b) => b.songs - a.songs)[0];
+
+// Every song of the family once, with its albums and artists. Built once per set of versions.
+let lib = null, libKey = '';
+async function library(progress) {
+  const srcs = famSources().filter((s) => s.songs > 0).sort((a, b) => b.songs - a.songs);
+  const key = family + '|' + srcs.map((s) => s.index + ':' + s.version).join(',');
+  if (lib && libKey === key) return lib;
+  const all = [], seen = new Set();
+  for (const s of srcs) for (const x of await songsOf(s, progress)) if (!seen.has(x.id)) { seen.add(x.id); all.push(x); }
+  const albums = new Map(), artists = new Map();
+  for (const x of all) {
+    if (x.album) {
+      const k = x.album.toLowerCase();
+      if (!albums.has(k)) albums.set(k, { name: x.album, songs: [], artists: new Map() });
+      const a = albums.get(k);
+      a.songs.push(x);
+      if (x.artist) a.artists.set(x.artist, (a.artists.get(x.artist) || 0) + 1);
+    }
+    if (x.artist) {
+      if (!artists.has(x.artist.toLowerCase())) artists.set(x.artist.toLowerCase(), { name: x.artist, albums: new Set() });
+      if (x.album) artists.get(x.artist.toLowerCase()).albums.add(x.album.toLowerCase());
+    }
+  }
+  for (const a of albums.values()) {
+    const top = [...a.artists].sort((p, q) => q[1] - p[1]);
+    a.artist = !top.length ? '' : top.length > 1 && top[0][1] < a.songs.length / 2 ? 'Various' : top[0][0];
+  }
+  lib = { all, albums: [...albums.values()].sort(byName), artists: [...artists.values()].sort(byName), albumAt: albums };
+  libKey = key;
+  return lib;
+}
+
 // ---- screens ------------------------------------------------------------------------------------
 // A screen: {kind: 'home'|'list'|'rec'|'now', title, rows, cur, top, ...}
 const stack = [];
@@ -222,23 +318,18 @@ let screen = null;
 function open(s) { if (screen) stack.push(screen); screen = s; s.cur = s.cur || 0; s.top = s.top || 0; draw(); }
 function back() {
   if (!stack.length) { phone.close(); return; }
-  screen = stack.pop(); draw();
+  screen = stack.pop();
+  if (screen.kind === 'home') buildHome();
+  draw();
   if (screen.kind === 'now' || screen.kind === 'home') poll();
 }
 
-const homeScreen = { kind: 'home', title: 'Jacked', cur: 1, top: 0 };
-async function start() {
-  screen = homeScreen;
-  draw();
-  try { hello = await bt('hello'); problem = ''; } catch (e) { problem = String(e.message || e); }
-  draw();
-}
-
 async function loading(s, work) {
-  s.rows = []; s.loading = true;
+  s.rows = []; s.loading = true; s.progress = '';
   open(s);
+  const progress = (n, total) => { s.progress = `${n.toLocaleString()} of ${total.toLocaleString()} songs`; if (screen === s) draw(); };
   try {
-    const rows = await work();
+    const rows = await work(progress);
     s.rows = rows; s.loading = false;
     s.cur = Math.min(s.cur, Math.max(0, rows.length - 1));
   } catch (e) {
@@ -247,32 +338,114 @@ async function loading(s, work) {
   if (screen === s) draw();
 }
 
-const albumRow = (a) => ({ t: a[1], s: a[2], letter: a[4], art: initial(a[1]), color: swatch(a[1]), go: () => songs('album', a[0], a[1], a[2]) });
-function records() { loading({ kind: 'list', title: 'Records', lettered: true }, async () => (await all('albums')).items.map(albumRow)); }
+// Home: the source bar, the song card and the tiles of this family.
+const homeScreen = { kind: 'home', title: 'Jacked', cur: 2, top: 0, tiles: [] };
+function buildHome() {
+  const f = familyNow();
+  const t = [];
+  if (hasSongs()) {
+    const server = f === 'subsonic' || f === 'plex';
+    if (server || f === 'local') t.push({ name: f === 'local' ? 'Folders' : 'Records', go: records });
+    if (server) t.push({ name: 'Artists', go: artists });
+    if (!server && f !== 'local') t.push({ name: 'Songs', go: allSongs });
+    if (famSources().length > 1 || f === 'link') t.push({ name: 'Mixtapes', go: mixtapes });
+    t.push({ name: 'Roll the Dice', hot: true, go: dice });
+  } else {
+    t.push({ name: 'On Air', hot: true, go: showNow });
+    t.push({ name: 'Stations', go: allStations });
+  }
+  homeScreen.tiles = t;
+  homeScreen.cur = Math.min(homeScreen.cur, t.length + 1);
+}
+
+async function start() {
+  screen = homeScreen;
+  buildHome();
+  draw();
+  try { await loadSources(); await poll(); problem = ''; } catch (e) { problem = String(e.message || e); }
+  buildHome();
+  draw();
+}
+
+const albumRow = (a) => ({ t: a.name, s: a.artist || `${a.songs.length} song${a.songs.length === 1 ? '' : 's'}`, letter: letterOf(a.name),
+  art: initial(a.name), color: swatch(a.name), go: () => record(a) });
+function records() {
+  loading({ kind: 'list', title: family === 'local' ? 'Folders' : 'Records', lettered: true },
+    async (p) => (await library(p)).albums.map(albumRow));
+}
 function artists() {
-  loading({ kind: 'list', title: 'Artists', lettered: true }, async () => (await all('artists')).items.map((a) => ({
-    t: a[0], letter: a[2], art: initial(a[0]), color: swatch(a[0]), round: true,
-    go: () => loading({ kind: 'list', title: a[0] }, async () => (await all('artist', a[0])).items.map(albumRow)),
-  })));
+  loading({ kind: 'list', title: 'Artists', lettered: true }, async (p) => {
+    const x = await library(p);
+    return x.artists.map((a) => ({ t: a.name, letter: letterOf(a.name), art: initial(a.name), color: swatch(a.name), round: true,
+      go: () => open({ kind: 'list', title: a.name, rows: [...a.albums].map((k) => x.albumAt.get(k)).sort(byName).map(albumRow) }) }));
+  });
+}
+function allSongs() {
+  loading({ kind: 'list', title: 'Songs', lettered: true }, async (p) => {
+    const x = await library(p);
+    return x.all.slice().sort((a, b) => sortName(a.title).localeCompare(sortName(b.title))).map((s) => ({
+      id: s.id, t: s.title, s: s.artist, letter: letterOf(s.title), art: initial(s.title), color: swatch(s.title),
+      go: () => play(() => radio('play', s.src, s.id)) }));
+  });
 }
 function mixtapes() {
-  const lists = (hello && Array.isArray(hello.lists) ? hello.lists : []).filter((l) => l.key.startsWith('playlist:') || l.key === 'shuffle');
-  open({ kind: 'list', title: 'Mixtapes', rows: lists.map((l) => ({ t: l.name, icon: l.key === 'shuffle' ? SHUF : LIST, color: swatch(l.name),
-    go: () => songs('list', l.key, l.name, '') })) });
+  const main = mainSource();
+  const list = famSources().filter((s) => s.songs !== -1 && (family === 'link' || s !== main)).sort(byName);
+  open({ kind: 'list', title: 'Mixtapes', rows: list.map((s) => ({ t: s.name, s: s.songs > 0 ? `${s.songs} songs` : '',
+    icon: /shuffle/i.test(s.name) ? SHUF : LIST, color: swatch(s.name), go: () => mixtape(s) })) });
 }
-function songs(kind, key, name, artist) {
-  const s = { kind: 'rec', title: kind === 'album' ? 'Record' : 'Mixtape', name, sub: artist, list: kind, key, btn: 0, cover: '' };
-  loading(s, async () => {
-    const r = await all('songs', kind, key);
-    if (!s.sub && kind === 'album') s.sub = r.head.artist || '';
-    const rows = r.items.map((x, i) => ({ id: x[0], n: kind === 'album' ? i + 1 : '', t: x[1], r: time(x[3]), go: () => play(kind, key, x[0], false) }));
-    coverOf(rows.length ? rows[0].id : '').then((u) => { s.cover = u; if (screen === s) paint($('r-cover'), u); });
-    return [{ buttons: true }].concat(rows);
+function stations(list, title) {
+  open({ kind: 'list', title, rows: list.map((s) => ({ t: s.name, src: s.index, icon: kindIcon(s.kind), color: swatch(s.kind),
+    go: () => play(() => radio('select', s.index)) })) });
+}
+function allStations() { loadSources().catch(() => {}).finally(() => stations(sources, 'Stations')); }
+
+// A record (or folder) and a mixtape share one screen: the songs under two buttons.
+function record(a) {
+  const s = { kind: 'rec', title: family === 'local' ? 'Folder' : 'Record', name: a.name, sub: a.artist, songs: a.songs, btn: 0, cover: '' };
+  s.rows = [{ buttons: true }].concat(a.songs.map((x, i) => ({ id: x.id, n: i + 1, t: x.title, r: time(x.len), go: () => spin(s, x.id, false) })));
+  open(s);
+  coverOf(a.songs.length ? a.songs[0].id : '').then((u) => { s.cover = u; if (screen === s) paint($('r-cover'), u); });
+}
+function mixtape(src) {
+  const s = { kind: 'rec', title: 'Mixtape', name: src.name, sub: '', src: src.index, btn: 0, cover: '' };
+  loading(s, async (p) => {
+    s.songs = await songsOf(src, p);
+    coverOf(s.songs.length ? s.songs[0].id : '').then((u) => { s.cover = u; if (screen === s) paint($('r-cover'), u); });
+    return [{ buttons: true }].concat(s.songs.map((x) => ({ id: x.id, t: x.title, r: time(x.len), go: () => spin(s, x.id, false) })));
   });
 }
 
-async function play(kind, key, id, shuffle) {
-  try { await bt('play', kind, key, id, shuffle); note = ''; } catch (e) { note = String(e.message || e); }
+// Plays a record or mixtape: from `id` (or the start), in its order, or mixed up. A server's record goes on
+// Custom's Queue; a mixtape is played on its own source. Local Music can't be queued: its folder's song plays,
+// and the source goes on from there.
+function spin(s, id, mix) {
+  const songs = s.songs || [];
+  if (!songs.length) return;
+  play(async () => {
+    if (s.src !== undefined || family === 'local') {
+      const src = s.src !== undefined ? s.src : songs[0].src;
+      await radio('control', 'shuffle', !!mix);
+      return radio('play', src, id || (mix ? pick(songs).id : songs[0].id));
+    }
+    let ids = songs.map((x) => x.id);
+    if (mix) for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    if (id && mix) ids = [id].concat(ids.filter((x) => x !== id));
+    return radio('queue', s.name, ids.slice(0, 400), id || '');
+  });
+}
+async function dice() {
+  play(async () => {
+    const x = await library();
+    if (!x.all.length) throw new Error('nothing to play');
+    const s = pick(x.all);
+    await radio('control', 'shuffle', true);
+    return radio('play', s.src, s.id);
+  });
+}
+
+async function play(action) {
+  try { await action(); note = ''; } catch (e) { note = String(e.message || e); }
   showNow();
   setTimeout(poll, 400);
 }
@@ -280,16 +453,22 @@ function showNow() { if (screen && screen.kind === 'now') { poll(); return; } op
 
 // ---- what the radio plays ------------------------------------------------------------------------
 let np = {}, npCover = '', note = '';
+function took(n) {
+  if (!n || typeof n !== 'object') return;
+  if (n.id !== np.id) npCover = '';
+  const moved = n.source !== np.source;
+  np = n; problem = '';
+  if (np.id && !npCover) coverOf(np.id).then((u) => { if (u && np.id === n.id) { npCover = u; drawLive(); } });
+  if (moved) {   // another source: the home screen follows it
+    loadSources().catch(() => {}).finally(() => { if (screen && screen.kind === 'home') { buildHome(); draw(); } });
+  }
+}
 async function poll() {
-  try {
-    const n = await bt('now');
-    if (n.track_id !== np.track_id) npCover = '';
-    np = n; problem = '';
-  } catch (e) { problem = String(e.message || e); }
-  if (np.track_id && !npCover) coverOf(np.track_id).then((u) => { if (u) { npCover = u; drawLive(); } });
+  try { took(await radio('now')); } catch (e) { problem = String(e.message || e); }
   drawLive();
 }
 setInterval(() => { if (screen && (screen.kind === 'now' || screen.kind === 'home')) poll(); }, 1000);
+phone.on('now', (n) => { took(n); drawLive(); });
 
 function drawLink(box, dot, text, on) {
   box.classList.toggle('off', !on);
@@ -297,11 +476,15 @@ function drawLink(box, dot, text, on) {
   text.textContent = on ? 'Jacked in' : 'Jacked off';
 }
 function drawLive() {
-  const on = !!np.heard;
+  if (!screen) return;
+  const on = !!np.tuned;
   if (screen.kind === 'home') {
     drawLink($('chip'), $('chip-dot'), $('chip-text'), on);
+    const src = sourceAt(np.source);
+    $('src-name').textContent = src ? src.name : problem ? 'No radio' : 'Custom';
+    if ($('src-icon').dataset.kind !== (src ? src.kind : '')) { $('src-icon').dataset.kind = src ? src.kind : ''; $('src-icon').innerHTML = kindIcon(src ? src.kind : ''); }
     $('h-title').textContent = np.title || 'Nothing playing';
-    $('h-artist').textContent = np.title ? np.artist || '' : problem ? 'The radio isn’t answering' : 'Pick some music';
+    $('h-artist').textContent = np.title ? np.artist || '' : problem ? 'The radio isn’t answering' : '';
     paint($('h-cover'), npCover);
   } else if (screen.kind === 'now') {
     $('np-title').textContent = np.title || 'Nothing playing';
@@ -309,16 +492,15 @@ function drawLive() {
     $('np-fill').style.width = np.len > 0 ? `${Math.min(100, 100 * np.pos / np.len)}%` : '0';
     $('np-pos').textContent = time(np.pos);
     $('np-len').textContent = time(np.len);
-    $('pp').innerHTML = np.playing ? PAUSE : PLAY;
+    $('pp').innerHTML = np.title && !np.paused ? PAUSE : PLAY;
     [...$('ctl').children].forEach((el, i) => el.classList.toggle('pick', i === screen.ctl));
     paint($('np-cover'), npCover);
     drawLink($('link'), $('link-dot'), $('link-text'), on);
-    $('link-why').textContent = problem ? 'No radio' : note ? 'Not played' : on && np.title && !np.playing ? 'Paused' : '';
+    $('link-why').textContent = problem ? 'No radio' : note ? 'Not played' : on && np.title && np.paused ? 'Paused' : '';
   }
 }
 
 // ---- drawing ------------------------------------------------------------------------------------
-const TILES = [records, artists, mixtapes, () => play('all', '', '', true)];
 function draw() {
   const s = screen;
   $('title').textContent = s.title;
@@ -329,8 +511,15 @@ function draw() {
   $('list').hidden = s.kind === 'home' || s.kind === 'now';
   $('letters').hidden = !(s.kind === 'list' && s.lettered && s.rows && s.rows.length);
   if (s.kind === 'home') {
-    $('h-card').classList.toggle('pick', s.cur === 0);
-    for (let i = 1; i <= 4; i++) $('t' + i).classList.toggle('pick', s.cur === i);
+    const tiles = $('tiles');
+    if (tiles.dataset.names !== s.tiles.map((t) => t.name).join('|')) {
+      tiles.dataset.names = s.tiles.map((t) => t.name).join('|');
+      tiles.innerHTML = s.tiles.map((t) => `<div class="tile${t.hot ? ' hot' : ''}">${esc(t.name)}</div>`).join('');
+      tiles.style.gridTemplateRows = `repeat(${Math.max(1, Math.ceil(s.tiles.length / 2))}, 1fr)`;
+    }
+    $('srcbar').classList.toggle('pick', s.cur === 0);
+    $('h-card').classList.toggle('pick', s.cur === 1);
+    [...tiles.children].forEach((el, i) => el.classList.toggle('pick', s.cur === i + 2));
     drawLive();
     return;
   }
@@ -353,9 +542,9 @@ function drawList(s) {
   if (s.loading || s.error || !rows.length) {
     const m = document.createElement('div');
     m.className = 'empty';
-    m.innerHTML = s.loading ? 'Loading…'
-      : s.error ? '<b>The radio isn’t answering</b>Check that GTA 6 Custom Radio is installed with your Subsonic server set up.'
-      : '<b>Nothing here</b>Set up your Subsonic server in the radio’s subsonic.ini.';
+    m.innerHTML = s.loading ? `Loading…${s.progress ? `<br>${esc(s.progress)}` : ''}`
+      : s.error ? '<b>The radio isn’t answering</b>Jacked needs the GTA 6 Custom Radio fork with the remote control.'
+      : '<b>Nothing here</b>';
     list.append(m);
     return;
   }
@@ -367,7 +556,8 @@ function drawList(s) {
   for (let i = s.top; i < Math.min(rows.length, s.top + fit); i++) {
     const r = rows[i];
     const el = document.createElement('div');
-    el.className = 'row' + (s.kind === 'rec' ? ' song' : '') + (i === cur ? ' sel' : '') + (r.id && r.id === np.track_id ? ' playing' : '');
+    const playing = (r.id && r.id === np.id) || (r.src !== undefined && r.src === np.source);
+    el.className = 'row' + (s.kind === 'rec' ? ' song' : '') + (i === cur ? ' sel' : '') + (playing ? ' playing' : '');
     const art = r.icon ? `<div class="art" style="background:${r.color}">${r.icon}</div>`
       : r.art ? `<div class="art${r.round ? ' round' : ''}" style="background:${r.color}">${esc(r.art)}</div>` : '';
     el.innerHTML = art + (r.n !== undefined && r.n !== '' ? `<div class="n">${r.n}</div>` : '') +
@@ -400,7 +590,8 @@ function moveBy(d) {
 // Left / right: to the first entry of the previous / next letter.
 function jumpLetter(d) {
   const s = screen, rows = s.rows;
-  if (!rows.length || !rows[s.cur].letter) return moveBy(d * 8);
+  if (!rows || !rows.length) return;
+  if (!rows[s.cur].letter) return moveBy(d * 8);
   let i = s.cur;
   const here = rows[i].letter;
   if (d > 0) { while (i < rows.length - 1 && rows[i].letter === here) i++; }
@@ -412,26 +603,32 @@ function jumpLetter(d) {
   draw();
   showLetter(rows[i].letter);
 }
-const pause = () => bt('control', 'toggle').then(() => setTimeout(poll, 250)).catch(() => {});
+const control = (what) => radio('control', what).then(() => setTimeout(poll, 250)).catch(() => {});
 
 function onPad(b, repeat) {
   const s = screen;
   if (!s) return;
-  if (b === 'y' && !repeat) { pause(); return; }
+  if (b === 'y' && !repeat) { control('toggle'); return; }
   if (b === 'x' && !repeat && s.kind !== 'now') { showNow(); return; }
   if (s.kind === 'home') {
-    // 0 = the song card, 1..4 = the tiles (2 x 2)
-    if (b === 'up') s.cur = s.cur <= 2 ? 0 : s.cur - 2;
-    else if (b === 'down') s.cur = s.cur === 0 ? 1 : Math.min(4, s.cur + 2);
-    else if (b === 'left' && (s.cur === 2 || s.cur === 4)) s.cur--;
-    else if (b === 'right' && (s.cur === 1 || s.cur === 3)) s.cur++;
-    else if (b === 'a' && !repeat) { if (s.cur === 0) showNow(); else TILES[s.cur - 1](); return; }
+    // 0 = the source bar, 1 = the song card, 2.. = the tiles, two to a row
+    const n = s.tiles.length + 1;
+    if (b === 'up') s.cur = s.cur <= 1 ? 0 : s.cur <= 3 ? 1 : s.cur - 2;
+    else if (b === 'down') s.cur = s.cur <= 1 ? s.cur + 1 : Math.min(n, s.cur + 2);
+    else if (b === 'left' && s.cur >= 2 && s.cur % 2 === 1) s.cur--;
+    else if (b === 'right' && s.cur >= 2 && s.cur % 2 === 0 && s.cur < n) s.cur++;
+    else if (b === 'a' && !repeat) {
+      if (s.cur === 0) allStations();
+      else if (s.cur === 1) showNow();
+      else s.tiles[s.cur - 2].go();
+      return;
+    }
     draw();
     return;
   }
   if (s.kind === 'now') {
     if (b === 'left' || b === 'right') { s.ctl = Math.max(0, Math.min(2, s.ctl + (b === 'left' ? -1 : 1))); drawLive(); }
-    else if (b === 'a' && !repeat) bt('control', ['prev', 'toggle', 'next'][s.ctl]).then(() => setTimeout(poll, 250)).catch(() => {});
+    else if (b === 'a' && !repeat) control(['prev', 'toggle', 'next'][s.ctl]);
     return;
   }
   if (s.kind === 'rec' && s.cur === 0 && (b === 'left' || b === 'right')) { s.btn = b === 'left' ? 0 : 1; draw(); return; }
@@ -441,11 +638,13 @@ function onPad(b, repeat) {
   else if (b === 'right') jumpLetter(1);
   else if (b === 'a' && !repeat) {
     const r = s.rows && s.rows[s.cur];
-    if (r && r.buttons) play(s.list, s.key, '', s.btn === 1);
+    if (r && r.buttons) spin(s, '', s.btn === 1);
     else if (r && r.go) r.go();
   }
 }
 
+// phone-kit 0.3.0 freezes `phone`, so `phone.raw = true` can't be set: the page reads the pad and keyboard
+// messages itself.
 const wv = window.chrome && window.chrome.webview;
 const KEYS = { 37: 'left', 38: 'up', 39: 'right', 40: 'down', 13: 'a', 88: 'x', 89: 'y' };
 if (wv) {
@@ -463,7 +662,7 @@ window.addEventListener('phone-back', (e) => {
   try { if (stack.length) { e.preventDefault(); back(); } } catch (err) { phone.log('jacked: ' + err); }
 });
 
-try { start(); poll(); } catch (err) { phone.log('jacked: ' + err); }
+try { start(); } catch (err) { phone.log('jacked: ' + err); }
 </script>
 </body>
 </html>
