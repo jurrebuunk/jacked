@@ -274,6 +274,7 @@ scripts/phone_kit/apps/bluetooth/
 extras/bluetooth-station/
   logo.png, logo-off.png                  optional Bluetooth logos for the radio wheel (not installed by default)
 docs/images/                              the pictures above
+docs/gallery/                             the same pictures at 1920 x 1080, and a 256 x 256 icon, for mod sites
 ```
 
 ## Credits and licences
